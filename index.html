@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INTELLECTUAL GAME | System Terminal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto+Mono:wght@300;500&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <style>
+        :root {
+            --neon-blue: #00f2ff;
+            --deep-space: #060b13;
+            --panel-bg: rgba(16, 22, 32, 0.95);
+            --border-glow: rgba(0, 242, 255, 0.3);
+            --text-main: #e0e6ed;
+            --success-green: #00ff00;
+            --error-red: #ff4d4d;
+            --gold: #ffd700;
+        }
+
+        body {
+            font-family: 'Roboto Mono', monospace;
+            background-color: var(--deep-space);
+            background-image: linear-gradient(rgba(0, 242, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 242, 255, 0.05) 1px, transparent 1px);
+            background-size: 30px 30px;
+            display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; color: var(--text-main);
+            overflow-x: hidden;
+        }
+
+        /* UI Elements */
+        .menu-btn { position: fixed; top: 20px; left: 20px; font-size: 24px; color: var(--neon-blue); cursor: pointer; z-index: 1001; background: var(--panel-bg); padding: 5px 10px; border: 1px solid var(--neon-blue); border-radius: 5px; display: none; }
+        .sidebar { position: fixed; top: 0; left: -280px; width: 280px; height: 100%; background: var(--panel-bg); border-right: 2px solid var(--neon-blue); transition: 0.4s; z-index: 1000; padding: 60px 20px; box-sizing: border-box; }
+        .sidebar.active { left: 0; }
+        .sidebar-link { display: block; padding: 15px; color: var(--text-main); text-decoration: none; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.8rem; cursor: pointer; }
+
+        .container { width: 100%; max-width: 420px; padding: 20px; box-sizing: border-box; }
+        .card { background: var(--panel-bg); padding: 30px; border: 2px solid var(--border-glow); border-radius: 8px; box-shadow: 0 0 30px rgba(0, 242, 255, 0.2); position: relative; }
+        .app-title { font-family: 'Orbitron', sans-serif; text-align: center; font-size: 1.3rem; color: var(--neon-blue); margin-bottom: 25px; text-shadow: 0 0 10px var(--neon-blue); }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 0.6rem; color: var(--neon-blue); margin-bottom: 5px; text-transform: uppercase; }
+        .form-group input { width: 100%; padding: 12px; background: rgba(0, 0, 0, 0.6); border: 1px solid #1a2a3a; border-radius: 4px; color: white; box-sizing: border-box; font-family: inherit; outline: none; }
+
+        .btn-action { width: 100%; padding: 12px; background: transparent; border: 1px solid var(--neon-blue); color: var(--neon-blue); font-family: 'Orbitron'; font-weight: bold; cursor: pointer; margin-top: 10px; transition: 0.3s; font-size: 0.7rem; }
+        .btn-action:hover { background: var(--neon-blue); color: #000; box-shadow: 0 0 20px var(--neon-blue); }
+        
+        .btn-convert { border-color: var(--gold); color: var(--gold); font-size: 0.6rem; margin-top: 5px; padding: 8px; }
+        .btn-convert:hover { background: var(--gold); color: #000; box-shadow: 0 0 15px var(--gold); }
+
+        .stat-box { background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border-glow); padding: 15px; border-radius: 4px; text-align: center; margin-bottom: 10px; }
+        .stat-value { font-size: 1.1rem; font-weight: bold; color: var(--neon-blue); }
+        .ref-box { background: rgba(0, 242, 255, 0.05); border: 1px dashed var(--neon-blue); padding: 12px; text-align: center; margin-bottom: 15px; border-radius: 5px; }
+        
+        .extra-options { display: flex; justify-content: space-between; align-items: center; font-size: 0.6rem; margin-top: 5px; margin-bottom: 10px; }
+        .forgot-link { color: var(--neon-blue); cursor: pointer; text-decoration: underline; }
+        
+   .hidden { 
+    display: none !important; 
+}
+
+.modal-overlay { 
+    position: fixed; 
+    inset: 0; 
+    background: rgba(0, 0, 0, 0.9); 
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    z-index: 9999; 
+}
+
+.welcome-modal { 
+    background: var(--panel-bg); 
+    padding: 20px; 
+    border-radius: 10px; 
+    max-width: 320px; 
+    width: 90%; 
+    border: 1px solid var(--neon-blue);
+}
+    </style>
+</head>
+<body>
+
+    <div class="menu-btn" id="menu-icon" onclick="toggleSidebar()">☰</div>
+
+<div class="sidebar" id="sidebar">
+    <h2 style="font-family:'Orbitron'; color:var(--neon-blue); font-size:1rem; padding-left: 15px;">TERMINAL</h2>
+    
+    <a class="sidebar-link" onclick="showView('main')">🏠 Dashboard</a>
+    <div style="padding: 10px 15px; font-size: 0.55rem; color: #555; letter-spacing: 2px; font-weight: bold; border-top: 1px solid #1a1a1a; margin-top: 10px;">INTELLECTUAL GAMES</div>
+    <a class="sidebar-link" onclick="showView('scramble')">🔠 Word Scramble</a>
+    <a class="sidebar-link" onclick="showView('synonym')">↔️ Synonyms/Antonyms</a>
+
+    <div style="padding: 10px 15px; font-size: 0.55rem; color: #555; letter-spacing: 2px; font-weight: bold; border-top: 1px solid #1a1a1a; margin-top: 10px;">REWARDS</div>
+    <div class="menu-item" onclick="showView('watch')">
+    <span>📺Watch & Earn</span>
+</div>
+    
+    <div style="margin-top: 10px; border-top: 1px solid #1a1a1a;"></div>
+    <a class="sidebar-link" onclick="toggleWithdrawal()">💸 Withdrawal</a>
+
+    <div id="withdrawal-portal" style="display: none; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; margin: 5px 10px;">
+        
+        <label style="font-size: 0.5rem; color: #aaa;">PAYOUT METHOD:</label>
+        <select id="payoutMethod" style="width: 100%; background: #050a10; color: white; border: 1px solid #333; padding: 4px; font-size: 0.6rem; margin-bottom: 5px;">
+            <option value="GCash">GCash</option>
+            <option value="Maya">Maya</option>
+            <option value="Gotyme ph">Gotyme ph</option>
+        </select>
+
+        <label style="font-size: 0.5rem; color: #aaa;">SELECT AMOUNT:</label>
+        <select id="wdAmountDropdown" onchange="document.getElementById('wdAmountInput').value = this.value" style="width: 100%; background: #050a10; color: #22d3ee; border: 1px solid #333; padding: 4px; font-size: 0.6rem; margin-bottom: 5px;">
+            <option value="">-- SELECT --</option>
+            <option value="300">₱300 (WED 8:00AM-9:00AM)</option>
+            <option value="600">₱600 (MON 10:30AM-11:00AM)</option>
+            <option value="1000">₱1000 (FRI 3:00PM-3:55PM)</option>
+        </select>
+        
+        <input type="number" id="wdAmountInput" placeholder="Amount" style="width: 100%; background: #050a10; color: white; border: 1px solid #333; padding: 4px; font-size: 0.6rem; margin-bottom: 5px;">
+
+        <input type="text" id="wdNumber" placeholder="Number (09...)" style="width: 100%; background: #050a10; color: white; border: 1px solid #333; padding: 4px; font-size: 0.6rem; margin-bottom: 8px;">
+
+        <button onclick="handleWithdraw()" style="width: 100%; background: var(--neon-blue); color: black; font-size: 0.6rem; padding: 8px; font-weight: bold; border: none; border-radius: 4px;">CONFIRM</button>
+    </div>
+
+    <a class="sidebar-link hidden" id="admin-nav" onclick="showView('admin')">🛡️ Admin Panel</a>
+    <a class="sidebar-link" onclick="logout()" style="color:var(--error-red)">🔒 Logout</a>
+</div>
+    <div class="container" id="main-container">
+        <div id="auth-card" class="card">
+            <div class="app-title">INTELLECTUAL GAME</div>
+
+            <div id="register-ui">
+                <div class="form-group"><label>Full Name</label><input type="text" id="reg-name"></div>
+                <div class="form-group"><label>Username</label><input type="text" id="reg-user" oninput="liveRefGen()"></div>
+                <div class="ref-box">
+                    <span style="font-size: 0.5rem; color: #6a7c8a; display:block;">YOUR REFERRAL ID:</span>
+                    <span id="live-id-display" style="color: var(--neon-blue); font-weight: bold;">---</span>
+                </div>
+                <div class="form-group"><label>Access Key</label><input type="password" id="reg-pass"></div>
+                <div class="form-group"><label>Invited By (Referral ID)</label><input type="text" id="reg-inviter" placeholder="Optional"></div>
+                <button class="btn-action" onclick="registerUser()">INITIALIZE ACCOUNT</button>
+                <p style="font-size:0.6rem; text-align:center;">Already an agent? <a href="#" onclick="toggleUI('login')" style="color:var(--neon-blue)">Login</a></p>
+            </div>
+
+            <div id="login-ui" class="hidden">
+                <div class="form-group"><label>Username</label><input type="text" id="login-user"></div>
+                <div class="form-group"><label>Access Key</label><input type="password" id="login-pass"></div>
+                
+                <div class="extra-options">
+                    <label style="color:var(--text-main);"><input type="checkbox" id="rememberMe"> Remember Me</label>
+                    <span class="forgot-link" onclick="toggleUI('forgot')">Forgot Key?</span>
+                </div>
+
+                <button class="btn-action" onclick="loginUser()">ACCESS TERMINAL</button>
+                <p style="font-size:0.6rem; text-align:center;">New here? <a href="#" onclick="toggleUI('register')" style="color:var(--neon-blue)">Register</a></p>
+            </div>
+
+            <div id="forgot-ui" class="hidden">
+                <p style="font-size:0.6rem; color:var(--gold); text-align:center;">RECOVER ACCESS KEY</p>
+                <div class="form-group"><label>Username</label><input type="text" id="forgot-user"></div>
+                <div class="form-group"><label>Full Name (As Registered)</label><input type="text" id="forgot-name"></div>
+                <button class="btn-action" style="border-color:var(--gold); color:var(--gold);" onclick="recoverKey()">RECOVER KEY</button>
+                <p style="font-size:0.6rem; text-align:center;"><a href="#" onclick="toggleUI('login')" style="color:var(--neon-blue)">Back to Login</a></p>
+            </div>
+        </div>
+
+        <div id="activation-card" class="card hidden">
+            <div class="app-title" style="color:var(--error-red)">ACCOUNT LOCKED</div>
+            <p style="font-size:0.7rem; text-align:center;">Enter Activation Key from Admin.</p>
+            <div class="form-group"><input type="text" id="activation-input" placeholder="Enter Key"></div>
+            <button class="btn-action" onclick="validateActivation()" style="border-color:var(--success-green); color:var(--success-green);">ACTIVATE & ENTER</button>
+        </div>
+
+        <div id="dash-card" class="card hidden">
+            <div id="main-view">
+                <div class="app-title">AGENT DASHBOARD</div>
+                <div style="text-align: center; margin-bottom: 15px;">
+                    <div id="user-display" style="color:var(--neon-blue); font-family:'Orbitron';">---</div>
+            <div id="id-display" style="font-size:0.5rem; color:#6a7; margin-bottom:10px;">ID: ---</div>
+                </div>
+                
+
+<div class="rules-container" style="background: rgba(0, 242, 255, 0.05); border: 1px dashed var(--neon-blue); padding: 10px; border-radius: 8px; margin-bottom: 15px; text-align: left;">
+    <h3 style="color: var(--neon-blue); font-family: 'Orbitron'; font-size: 0.8rem; margin: 0 0 10px 0; text-align: center;">📜 GAME RULES</h3>
+    <div style="font-size: 0.65rem; color: #ccc; line-height: 1.4;">
+        <p style="margin: 3px 0;"><span style="color:var(--neon-blue);">1.</span> Activation Key is required to play.</p>
+        <p style="margin: 3px 0;"><span style="color:var(--neon-blue);">2.</span> No calculators or outside help.</p>
+        <p style="margin: 3px 0;"><span style="color:var(--neon-blue);">3.</span> 1,000 points starting balance.</p>
+        <p style="margin: 3px 0;"><span style="color:var(--neon-blue);">4.</span> Bonus points for every successful invite.</p>
+        <p style="margin: 3px 0; color: var(--error-red); font-style: italic;">* Cheaters will be banned from the system.</p>
+    </div>
+</div>
+                <div class="stat-box">
+                    <span style="font-size:0.6rem; color:#6a7c8a;">BRAIN POINTS</span>
+                    <div class="stat-value" id="points-display">0</div>
+                    <div style="margin-top: 10px;">
+        <div style="font-size: 0.5rem; color: #4ade80;">PESO (WITH INVITE)</div>
+        <div style="color: #4ade80; font-weight: bold;">₱ <span id="conv-invite-display">0.00</span></div>
+    </div>
+
+    <div style="margin-top: 5px;">
+        <div style="font-size: 0.5rem; color: #fbbf24;">PESO (NO INVITE)</div>
+        <div style="color: #fbbf24; font-weight: bold;">₱ <span id="conv-no-invite-display">0.00</span></div>
+    </div>
+</div>
+              
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="stat-box"><span style="font-size:0.5rem; color:#6a7c8a;">BONUS</span><div class="stat-value" id="bonus-display" style="font-size:0.9rem;">₱0.00</div></div>
+                    <div class="stat-box"><span style="font-size:0.5rem; color:#6a7c8a;">INVITES</span><div class="stat-value" id="inv-count" style="font-size:0.9rem;">0</div></div>
+                </div>
+            </div>
+
+
+<div style="margin-top: 5px; background: rgba(0,0,0,0.6); padding: 4px; border-radius: 6px; border: 1px solid rgba(34, 211, 238, 0.4); width: 85%; margin-left: auto; margin-right: auto;">
+    <p style="font-size: 0.5rem; color: #22d3ee; margin-bottom: 2px; text-align: center; font-weight: bold; text-transform: uppercase;">Logs (Scroll View)</p>
+    
+    <div style="max-height: 60px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;">
+        <table style="width: 100%; font-size: 0.45rem; color: white; text-align: left; border-collapse: collapse;">
+            <thead style="position: sticky; top: 0; background: #0a0f18; z-index: 5;">
+                <tr style="border-bottom: 1px solid rgba(34, 211, 238, 0.2); color: #6a7c8a;">
+                    <th style="padding: 1px;">TIME</th>
+                    <th style="padding: 1px;">USER</th>
+                    <th style="padding: 1px;">AMT</th>
+                </tr>
+            </thead>
+            <tbody id="referral-log-body">
+                </tbody>
+        </table>
+    </div>
+</div> 
+</div>
+  <div id="scramble-view" style="display: none; width: 100%; min-height: 100vh; flex-direction: column; align-items: center; justify-content: flex-start; background: #050a10; position: absolute; top: 0; left: 0; z-index: 10; padding-top: 40px;">
+    
+    <h2 style="color: #00d4ff; font-family: 'Orbitron'; margin-bottom: 10px; font-size: 1.2rem; text-shadow: 0 0 10px rgba(0,212,255,0.5); text-align: center;">WORD SCRAMBLE</h2>
+    
+    <div style="width: 85%; max-width: 320px; display: flex; justify-content: center; gap: 30px; margin: 0 auto 20px auto; color: #00d4ff; font-family: 'Orbitron'; font-size: 0.75rem;">
+        <span>POINTS: <span id="game-points" style="color: white;">0.00</span></span>
+        <span>LVL: <span style="color: white;">1</span></span>
+    </div>
+
+    <div style="background: rgba(15, 25, 35, 0.7); padding: 25px 15px; border-radius: 20px; border: 1px solid rgba(0, 212, 255, 0.5); width: 85%; max-width: 320px; margin: 0 auto; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4); text-align: center; box-sizing: border-box;">
+        
+        <p style="color: rgba(255, 255, 255, 0.6); font-size: 0.6rem; margin: 0 0 10px 0; letter-spacing: 2px; font-family: 'Orbitron';">UNSCRAMBLE THE WORD:</p>
+        
+        <h1 id="scrambled-word" style="color: #fff; font-size: 2.2rem; margin: 0 0 20px 0; font-family: 'Orbitron'; text-shadow: 0 0 15px rgba(0, 212, 255, 0.6); letter-spacing: 5px; word-wrap: break-word;">
+            LOADING...
+        </h1>
+        
+        <input type="text" id="scramble-input" placeholder="ANSWER HERE" 
+            style="width: 100%; background: rgba(0,0,0,0.4); border: 1px solid rgba(0, 212, 255, 0.3); color: #fff; padding: 12px; border-radius: 10px; font-family: 'Orbitron'; font-size: 0.8rem; text-align: center; text-transform: uppercase; margin-bottom: 15px; outline: none; box-sizing: border-box;">
+        
+        <div style="display: flex; gap: 10px;">
+            <button onclick="checkScramble()" style="flex: 2; background: #00d4ff; color: #000; padding: 12px; border: none; border-radius: 10px; font-family: 'Orbitron'; font-size: 0.8rem; font-weight: bold; cursor: pointer; text-transform: uppercase; box-shadow: 0 0 15px rgba(0, 212, 255, 0.4);">
+                SUBMIT
+            </button>
+            <button onclick="nextWord()" style="flex: 1; background: rgba(255,255,255,0.1); color: #fff; padding: 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; font-family: 'Orbitron'; font-size: 0.7rem; cursor: pointer;">
+                SKIP
+            </button>
+        </div>
+    </div>
+
+    <div style="width: 100%; display: flex; justify-content: center; margin-top: 30px;">
+        <button onclick="showView('main')" style="background: transparent; color: #00d4ff; border: 1px solid #00d4ff; padding: 10px 20px; font-family: 'Orbitron'; font-size: 0.7rem; border-radius: 8px; cursor: pointer; text-transform: uppercase; box-shadow: 0 0 10px rgba(0, 212, 255, 0.2);">
+            ← BACK TO DASHBOARD
+        </button>
+    </div>
+
+</div>
+</div>
+
+</div> 
+
+<div id="synonym-view" style="display: none; width: 100%; min-height: 100vh; flex-direction: column; align-items: center; justify-content: flex-start; background: #050a10; position: absolute; top: 0; left: 0; z-index: 10; padding-top: 40px;">
+    
+    <h2 style="color: #00d4ff; font-family: 'Orbitron'; margin-bottom: 10px; font-size: 1.2rem; text-shadow: 0 0 10px rgba(0,212,255,0.5); text-align: center;">INTELLECTUAL GAME</h2>
+    
+<div style="width: 100%; max-width: 320px; display: flex; justify-content: center; gap: 30px; margin: 0 auto 20px auto; color: #00d4ff; font-family: 'Orbitron'; font-size: 0.75rem;">
+    <span>POINTS: <span id="synonym-points-display" style="color: white;">0.00</span></span>
+    <span>LVL: <span style="color: white;">1</span></span>
+</div>
+
+    <div style="background: rgba(15, 25, 35, 0.7); padding: 25px 15px; border-radius: 20px; border: 1px solid rgba(0, 212, 255, 0.5); width: 85%; max-width: 320px; margin: 0 auto; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4); text-align: center; box-sizing: border-box;">
+        
+        <p id="game-prompt" style="color: rgba(255, 255, 255, 0.6); font-size: 0.6rem; margin: 0 0 10px 0; letter-spacing: 2px; font-family: 'Orbitron';">
+            FIND THE ANTONYM OF:
+        </p>
+        
+        <h1 id="synonym-word-display" style="color: #fff; font-size: 2.8rem; margin: 0 0 20px 0; font-family: 'Orbitron'; text-shadow: 0 0 15px rgba(0, 212, 255, 0.6); letter-spacing: 2px;">
+            BRAIN
+        </h1>
+        
+        <input type="text" id="synonym-input" placeholder="TYPE ANSWER HERE" 
+            style="width: 100%; background: rgba(0,0,0,0.4); border: 1px solid rgba(0, 212, 255, 0.3); color: #fff; padding: 12px; border-radius: 10px; font-family: 'Orbitron'; font-size: 0.8rem; text-align: center; text-transform: uppercase; margin-bottom: 15px; outline: none; box-sizing: border-box;">
+        
+        <button onclick="checkSynonymAnswer()" style="width: 100%; background: #00d4ff; color: #000; padding: 12px; border: none; border-radius: 10px; font-family: 'Orbitron'; font-size: 0.9rem; font-weight: bold; cursor: pointer; text-transform: uppercase; box-shadow: 0 0 15px rgba(0, 212, 255, 0.5);">
+            SUBMIT
+        </button>
+    </div>
+
+    <div style="width: 100%; display: flex; justify-content: center; margin-top: 30px;">
+    <button onclick="showView('main')" style="background: transparent; color: #00d4ff; border: 1px solid #00d4ff; padding: 10px 20px; font-family: 'Orbitron'; font-size: 0.7rem; border-radius: 8px; cursor: pointer; text-transform: uppercase; box-shadow: 0 0 10px rgba(0, 212, 255, 0.2);">
+        ← BACK TO DASHBOARD
+    </button>
+</div>
+    </div>
+
+</div>
+
+<div id="watch-earn-view" class="hidden" style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 100vh; width: 100%; background: #050a10; position: absolute; top: 0; left: 0;">
+    <div style="background: rgba(0, 212, 255, 0.1); padding: 8px 15px; border-radius: 15px; border: 1px solid #00d4ff; margin-top: 20px; margin-bottom: 25px; display: inline-block;">
+    <span style="color: #00d4ff; font-family: 'Orbitron'; font-size: 0.7rem;">BRAIN POINTS: </span>
+    <span id="watch-points-display" style="color: #fff; font-weight: bold; font-family: 'Orbitron'; font-size: 0.9rem;">0.00</span>
+</div>
+    <h2 style="color: #00d4ff; font-family: 'Orbitron'; margin-bottom: 30px;">WATCH & EARN</h2>
+    
+ <div id="ad-slot" style="width: 85%; max-width: 320px; min-height: 100px; background: rgba(15, 25, 35, 0.7); border: 1px solid rgba(0, 212, 255, 0.3); margin: 0 auto 20px auto; display: flex; align-items: center; justify-content: center; border-radius: 15px; overflow: hidden;">
+    
+    <div id="ad-slot" style="width: 320px; height: 50px; margin: 10px auto;">
+    <script>
+      atOptions = {
+        'key' : '2a645d69fb685642fd6d751588a88919',
+        'format' : 'iframe',
+        'height' : 50,
+        'width' : 320,
+        'params' : {}
+      };
+    </script>
+    <script src="https://www.highperformanceformat.com/2a645d69fb685642fd6d751588a88919/invoke.js"></script>
+</div>
+
+</div>
+   <div style="background: rgba(15, 25, 35, 0.7); padding: 15px; border-radius: 15px; border: 1px solid rgba(0, 212, 255, 0.5); width: 85%; max-width: 320px; margin: 0 auto; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);">
+        
+        <div style="font-size: 2.5rem; margin-bottom: 10px;">📺</div>
+        
+        <p style="color: #fff; font-size: 0.9rem; margin-bottom: 5px; font-family: 'Orbitron';">WATCH VIDEO</p>
+        <p style="color: #00d4ff; font-size: 0.7rem; margin-bottom: 25px; font-family: 'Orbitron';">TO GET REWARD</p>
+        <p id="watch-count-text" style="color: #00d4ff; font-size: 0.8rem; margin-bottom: 15px; font-family: 'Orbitron';">
+    TODAY'S LIMIT: 0 / 10
+</p>
+     <button id="watch-btn" onclick="startWatchingAd()" style="width: 100%; background: #00d4ff; color: #000; padding: 12px; border: none; border-radius: 10px; font-family: 'Orbitron'; font-size: 0.9rem; font-weight: bold; cursor: pointer; text-transform: uppercase; box-shadow: 0 0 15px rgba(0, 212, 255, 0.4);">
+    WATCH NOW
+</button>
+    </div>
+
+    <button onclick="showView('main')" style="margin-top: 25px; background: none; border: 1px solid rgba(0, 212, 255, 0.5); color: #00d4ff; padding: 10px 20px; border-radius: 10px; cursor: pointer; font-family: 'Orbitron'; font-size: 0.7rem; letter-spacing: 1px; transition: 0.3s; box-shadow: 0 0 10px rgba(0, 212, 255, 0.1);">
+    ← BACK TO DASHBOARD
+</button>
+
+<div id="admin-view" class="hidden">
+    <div class="app-title" style="font-size: 0.8rem; margin-bottom: 10px;">PLAYER MONITORING</div>
+    
+    <div style="background: rgba(0,0,0,0.3); padding: 5px; border-radius: 8px; border: 1px solid rgba(0, 242, 255, 0.3); width: 95%; margin: 0 auto;">
+        <div style="max-height: 80px; overflow-y: auto; overflow-x: auto;">
+            <table class="admin-table" style="width: 100%; border-collapse: collapse; font-size: 0.5rem; color: white;">
+                <thead style="position: sticky; top: 0; background: #0a0f18; z-index: 10;">
+                    <tr style="color: var(--neon-blue);">
+                        <th style="padding: 4px; border: 1px solid var(--border-glow);">#</th>
+                        <th style="padding: 4px; border: 1px solid var(--border-glow);">Username</th>
+                        <th style="padding: 4px; border: 1px solid var(--border-glow);">Referral ID</th>
+                        <th style="padding: 4px; border: 1px solid var(--border-glow);">Points</th>
+                        <th style="padding: 4px; border: 1px solid var(--border-glow);">Conv(I)</th>
+                        <th style="padding: 4px; border: 1px solid var(--border-glow);">Conv(NI)</th>
+                    </tr>
+                </thead>
+                <tbody id="player-data-body">
+                    </tbody>
+            </table>
+        </div> </div> <div style="display: flex; flex-direction: column; align-items: center; width: 100%; gap: 10px; margin-top: 15px;">
+    
+    <div style="background: rgba(0,0,0,0.5); padding: 8px; border-radius: 10px; border: 1px solid #ffa500; width: 95%;">
+        <p style="font-size: 0.55rem; color: #ffa500; text-align: center; font-weight: bold; margin-bottom: 5px;">PENDING WITHDRAWALS</p>
+        <div style="max-height: 80px; overflow-y: auto; scrollbar-width: none;">
+            <table style="width: 180%; font-size: 0.45rem; color: white; border-collapse: collapse;">
+    <thead style="position: sticky; top: 0; background: #0a0f18; color: #ffa500;">
+        <tr style="border-bottom: 1px solid #ffa500;">
+            <th style="padding: 4px;">USER (REF ID)</th>
+            <th style="padding: 4px;">AMOUNT</th>
+            <th style="padding: 4px;">METHOD</th>
+            <th style="padding: 4px;">DATE/TIME</th>
+            <th style="padding: 4px;">ACTION</th>
+        </tr>
+    </thead>
+    <tbody id="pending-withdraw-body"></tbody>
+</table>
+                <tbody id="pending-withdraw-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div style="background: rgba(0,0,0,0.5); padding: 8px; border-radius: 10px; border: 1px solid #ff4444; width: 95%;">
+        <p style="font-size: 0.55rem; color: #ff4444; text-align: center; font-weight: bold; margin-bottom: 5px;">REJECTED RECORDS</p>
+        <div style="max-height: 80px; overflow-y: auto; scrollbar-width: none;">
+            <table style="width: 180%; font-size: 0.45rem; color: white; border-collapse: collapse;">
+    <thead style="position: sticky; top: 0; background: #0a0f18; color: #ff4444;">
+        <tr style="border-bottom: 1px solid #ff4444;">
+            <th style="padding: 4px;">USER (REF ID)</th>
+            <th style="padding: 4px;">DATE/TIME</th>
+            <th style="padding: 4px;">REASON</th>
+        </tr>
+    </thead>
+    <tbody id="rejected-withdraw-body"></tbody>
+</table>
+                <tbody id="rejected-withdraw-body"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<button class="btn-action" style="margin-top: 20px; border-color: gray; color: gray;" onclick="showView('main')">RETURN TO DASHBOARD</button>
+
+</div> 
+
+
+<div id="reward-modal" class="modal-overlay hidden">
+        <div class="welcome-modal">
+            <h2 style="color:var(--success-green); font-size:1.1rem;">CONGRATULATIONS! 👏 🎉</h2>
+            <p style="font-size:0.75rem;">Welcome to <b>Intellectual Game</b>. You receive a reward of <b>1,000 POINTS</b></p>
+            <button class="btn-action" onclick="closeReward()" style="border-color:var(--success-green); color:var(--success-green);">CLAIM REWARD</button>
+        </div>
+    </div>
+<div id="agreement-modal" class="modal-overlay hidden">
+    <div class="welcome-modal" style="border: 1px solid var(--neon-blue); background: #0a0a0a; padding: 20px; border-radius: 10px; text-align: left;">
+        <h2 style="color:var(--neon-blue); text-align:center; font-family:'Orbitron'; font-size: 0.9rem;">ACCESS AGREEMENT</h2>
+        <div style="font-size: 0.65rem; color: #ccc; line-height: 1.4; max-height: 200px; overflow-y: auto; margin: 10px 0; border-top: 1px solid #333; padding-top: 10px;">
+            <p><strong>GUIDELINES & RULES:</strong></p>
+            <p>1. By entering, you agree to play fairly without cheating tools.</p>
+            <p>2. One account per player only.</p>
+            <p>3. Intellectual property of MasterMath Pro is protected.</p>
+            <p>4. Rewards are subject to admin verification (GRACE).</p>
+        </div>
+        <button class="btn-action" onclick="acceptAgreement()" style="width: 100%;">I AGREE & CONTINUE</button>
+    </div>
+</div>
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBHZUFFI_GoxtTw-m_s82GfTRepbnE9Gn0",
+            authDomain: "intellectual-games.firebaseapp.com",
+            projectId: "intellectual-games",
+            storageBucket: "intellectual-games.firebasestorage.app",
+            messagingSenderId: "429708737229",
+            appId: "1:429708737229:web:627d0b881579bd059b8784"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        let generatedID = "";
+        let loggedInUser = null;
+
+        // --- AUTH UI CONTROLS ---
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('active'); }
+        
+        function toggleUI(view) {
+            ['register-ui', 'login-ui', 'forgot-ui'].forEach(el => document.getElementById(el).classList.add('hidden'));
+            document.getElementById(view + '-ui').classList.remove('hidden');
+        }
+
+        // 1. ANG MALINIS NA SHOWVIEW
+function showView(v) {
+    // 1. Kunin ang lahat ng kailangang views
+    const mainView = document.getElementById('dash-card'); 
+    const adminView = document.getElementById('admin-view');
+    const withdrawView = document.getElementById('withdrawal-view');
+    const scrambleView = document.getElementById('scramble-view'); 
+    const synonymView = document.getElementById("synonym-view");
+    const watchView = document.getElementById("watch-earn-view"); 
+
+    // 2. ITAGO ANG LAHAT (RESET)
+    // Sinisiguro nito na malinis ang screen bago ipakita ang bago
+    if (mainView) mainView.style.display = "none";
+    if (adminView) adminView.style.display = "none";
+    if (withdrawView) withdrawView.style.display = "none";
+    if (scrambleView) scrambleView.style.display = "none";
+    if (synonymView) synonymView.style.display = "none";
+    if (watchView) watchView.style.display = "none"; // Ginawang 'none' sa reset para hindi humarang
+
+    // 3. IPAKITA ANG PINILI
+    if (v === 'main') {
+        if (mainView) {
+            mainView.style.display = "block";
+            // Kapag bumalik sa main, i-refresh ang balance display
+            if (typeof monitorBalance === 'function') monitorBalance(loggedInUser.username);
+        }
+    } else if (v === 'scramble') {
+        if (scrambleView) {
+            scrambleView.style.display = "block";
+            if (typeof loadScrambleGame === 'function') loadScrambleGame();
+        }
+    } else if (v === 'synonym' || v === 'match') {
+        if (synonymView) {
+            synonymView.style.display = "block";
+            synonymView.classList.remove('hidden');
+            if (typeof loadSynonymGame === 'function') loadSynonymGame();
+        }
+    } else if (v === 'watch') {
+        if (watchView) {
+            // Ginawang 'flex' para manatiling nasa gitna gaya ng gusto mo
+            watchView.style.display = "flex"; 
+            watchView.classList.remove('hidden');
+            // TAWAGIN ANG DATA: Para lumitaw ang 7/10 at updated points agad
+            if (typeof loadWatchData === 'function') loadWatchData(); 
+        }
+    } else {
+        // Para sa Withdrawal, Admin, at iba pang view-based elements
+        const targetId = (v.toLowerCase() === 'withdrawal') ? 'withdrawal-view' : v + '-view';
+        const target = document.getElementById(targetId);
+        if (target) {
+            target.style.display = "block";
+            target.classList.remove('hidden');
+        }
+    }
+
+    // 4. RESIZE CONTAINER
+    const container = document.getElementById('main-container');
+    if (container) {
+        // Malapad ang view kapag Admin o Scramble
+        container.style.maxWidth = (v === 'admin' || v === 'scramble') ? "850px" : "420px";
+    }
+
+    window.scrollTo(0, 0);
+
+    // 5. MGA EXTRA TRIGGERS
+    if (v === 'admin' && typeof loadPlayerList === 'function') loadPlayerList();
+    if (typeof toggleSidebar === 'function') toggleSidebar();
+}
+
+// --- 1. GLOBAL VARIABLES ---
+// Gumamit ng 'var' o i-check kung declared na para hindi mag-error sa console
+if (typeof currentWord === 'undefined') { var currentWord = ""; }
+if (typeof cooldownTimer === 'undefined') { var cooldownTimer = null; }
+
+// --- 2. CHECK ANSWER LOGIC ---
+async function checkScramble() {
+    const inputField = document.getElementById("scramble-input");
+    const userGuess = inputField.value.trim().toUpperCase();
+    const displayArea = document.getElementById("scrambled-word");
+    const gamePointsDisplay = document.getElementById("game-points");
+    
+    // Kunin ang username ng kasalukuyang naka-login na account
+    const currentUsername = typeof loggedInUser !== 'undefined' ? loggedInUser.username : null;
+
+    if (!userGuess || !currentUsername) {
+        alert("Please login first or enter an answer.");
+        return;
+    }
+
+    // A. 5s Checking Phase
+    let checkCountdown = 5;
+    inputField.disabled = true; 
+    
+    let checkInterval = setInterval(async () => {
+        displayArea.style.fontSize = "1.5rem";
+        displayArea.innerText = "CHECKING... " + checkCountdown;
+        checkCountdown--;
+
+        if (checkCountdown < 0) {
+            clearInterval(checkInterval); 
+            
+            // B. CHECK KUNG TAMA O MALI
+            if (userGuess === currentWord) {
+                alert("Correct Answer! +0.25 points 👏 🎉");
+                
+                try {
+                    // Gamitin ang currentUsername sa halip na "GRACE"
+                    const userRef = db.collection("users").doc(currentUsername);
+                    const docSnap = await userRef.get();
+                    
+                    if (docSnap.exists) {
+                        let currentPoints = parseFloat(docSnap.data().points) || 0;
+                        let newTotal = currentPoints + 0.25;
+
+                        await userRef.update({ points: newTotal });
+
+                        // Live Sync sa lahat ng Display
+                        const formatted = newTotal.toFixed(2);
+                        if (gamePointsDisplay) gamePointsDisplay.innerText = formatted;
+                        
+                        const dashPoints = document.getElementById('points-display');
+                        if (dashPoints) dashPoints.innerText = formatted;
+                        
+                        // I-update ang global points variable
+                        if (typeof points !== 'undefined') { points = newTotal; }
+                    }
+                } catch (error) {
+                    console.error("Firebase Sync Error:", error);
+                }
+            } else {
+                alert("Wrong Answer! Better luck next time.");
+            }
+
+            // C. KAHIT TAMA O MALI, MAG-START ANG 45s COOLDOWN
+            startCooldown(); 
+        }
+    }, 1000);
+}
+
+// --- 3. FIXED 45s COOLDOWN FUNCTION ---
+function startCooldown() {
+    const displayArea = document.getElementById("scrambled-word");
+    const inputField = document.getElementById("scramble-input");
+    let secondsLeft = 45; 
+
+    inputField.value = "";
+    inputField.disabled = true;
+
+    // Patayin ang anumang lumang timer para hindi mag-double ang bilis
+    if (cooldownTimer) clearInterval(cooldownTimer);
+
+    cooldownTimer = setInterval(() => {
+        displayArea.style.fontSize = "1.1rem";
+        displayArea.style.color = "#00d4ff"; 
+        
+        displayArea.innerHTML = `
+            <b style="font-size:1.3rem;">PLEASE WAIT</b><br>
+            Next question in: ${secondsLeft}s<br><br>
+            <i style="color:#888;">"Getting ready for the next challenge..."</i>
+        `;
+        
+        secondsLeft--;
+
+        if (secondsLeft < 0) {
+            clearInterval(cooldownTimer);
+            cooldownTimer = null;
+            
+            // Ibalik ang laro sa normal
+            displayArea.style.fontSize = "2.2rem";
+            displayArea.style.color = "white";
+            inputField.disabled = false;
+            
+            // Siguraduhin na ang loadScrambleGame function ay existing
+            if (typeof loadScrambleGame === 'function') {
+                loadScrambleGame(); 
+            }
+        }
+    }, 1000);
+}
+
+function loadScrambleGame() {
+    const scrambleWords = ["BRAIN", "LOGIC", "REWARD", "SYSTEM", "SUCCESS", "STUDY", "GENIUS", "EXAM", "CIVIL", "SERVICE"];
+    
+    // 1. Pumili ng word
+    currentWord = scrambleWords[Math.floor(Math.random() * scrambleWords.length)];
+    console.log("Target Word:", currentWord);
+
+    // 2. I-shuffle
+    let wordArray = currentWord.split("");
+    for (let i = wordArray.length - 1; i > 0; i--) {
+        let j = Math.floor(Math.random() * (i + 1));
+        [wordArray[i], wordArray[j]] = [wordArray[j], wordArray[i]];
+    }
+    
+    // 3. Hanapin ang display element
+    const displayElement = document.getElementById("scrambled-word");
+    
+    if (displayElement) {
+        displayElement.innerText = wordArray.join("");
+        console.log("Word displayed successfully!");
+    } else {
+        // Kung ito ang lumabas sa log, ibig sabihin mali ang pagkakalagay ng HTML
+        console.error("Error: Hindi mahanap ang 'scrambled-word' na ID sa HTML!");
+        alert("System Error: Missing Game Display");
+    }
+
+    const inputField = document.getElementById("scramble-input");
+    if(inputField) {
+        inputField.value = "";
+        inputField.focus();
+    }
+}
+
+// --- 1. MONITOR BALANCE FUNCTION (SAFE VERSION) ---
+function monitorBalance() {
+    const gamePointsDisplay = document.getElementById("game-points");
+    const synonymPointsDisplay = document.getElementById("game-points-synonym");
+    const dashboardPointsDisplay = document.getElementById("points-display");
+
+    // Tinitiyak na hindi mag-error kahit wala pang loggedInUser
+    if (!loggedInUser || !loggedInUser.username) {
+        // Imbes na mag-error, maghihintay lang tayo ng login.
+        return; 
+    }
+
+    const currentUsername = loggedInUser.username;
+    console.log("Monitoring points for: " + currentUsername);
+
+    // LIVE MONITORING MULA SA FIRESTORE
+    db.collection("users").doc(currentUsername).onSnapshot((doc) => {
+        if (doc.exists) {
+            const currentBalance = doc.data().points || 0;
+            const formattedBalance = currentBalance.toFixed(2);
+
+            // I-update lahat ng possible na display fields sa screen
+            if (gamePointsDisplay) gamePointsDisplay.innerText = formattedBalance;
+            if (synonymPointsDisplay) synonymPointsDisplay.innerText = formattedBalance;
+            if (dashboardPointsDisplay) dashboardPointsDisplay.innerText = formattedBalance;
+        }
+    }, (error) => {
+        // Kapag nag-logout o nawalan ng connection, hindi mag-crash ang app
+        console.log("Firebase Connection: Waiting for active session...");
+    });
+}
+
+// Imbes na setInterval na mabilis, tawagin ito sa loob ng login function 
+// O kaya ay lagyan ng check bago i-run bawat segundo.
+setInterval(() => {
+    if (loggedInUser) {
+        monitorBalance();
+    }
+}, 1000);
+
+// --- 2. TAWAGIN ANG MGA FUNCTIONS ---
+// Siguraduhin na ang mga ito ay nasa pinakababa ng file mo
+monitorBalance(); 
+if (typeof loadScrambleGame === 'function') {
+    loadScrambleGame();
+}
+
+
+
+// --- REMEMBER ME: ON LOAD ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedUser = localStorage.getItem('ig_remembered_user');
+            if(savedUser) {
+                document.getElementById('login-user').value = savedUser;
+                document.getElementById('rememberMe').checked = true;
+            }
+        });
+
+        function liveRefGen() {
+            const user = document.getElementById('reg-user').value.trim();
+            if(user.length >= 3 && generatedID === "") {
+                generatedID = "IG-INTEL" + Math.floor(100000 + Math.random() * 900000);
+                document.getElementById('live-id-display').innerText = generatedID;
+            }
+        }
+
+        // --- REGISTER ---
+         async function registerUser() {
+    const name = document.getElementById('reg-name').value.trim();
+    const user = document.getElementById('reg-user').value.trim();
+    const pass = document.getElementById('reg-pass').value;
+    const inviter = document.getElementById('reg-inviter').value.trim();
+
+    if (!name || !user || !pass || !generatedID) return alert("Paki-puno lahat.");
+
+    // Gagawa tayo ng random 6-digit key (halimbawa: INTEL-123456)
+    const randomKey = "INTEL-" + Math.floor(100000 + Math.random() * 900000);
+
+    try {
+        await db.collection("users").doc(user).set({
+            fullname: name,
+            username: user,
+            password: pass,
+            referralId: generatedID,
+            points: 1000,
+            inviteCount: 0,
+            refBonus: 0,
+            isActivated: false, // Laging false sa simula
+            activationKey: randomKey, // Eto ang unique key nila
+            convInvite: 0,
+            convNoInvite: 0
+        });
+
+// --- REFERRAL BONUS LOGIC (Line 309) ---
+        const inviterVal = document.getElementById('reg-inviter').value.trim();
+        if (inviterVal && inviterVal.trim() !== "") {
+            const inviterQuery = await db.collection("users").where("referralId", "==", inviterVal).get();
+            
+            if (!inviterQuery.empty) {
+                const inviterDoc = inviterQuery.docs[0];
+               const now = new Date();
+    await db.collection("referral_logs").add({
+        targetUser: inviterDoc.id, // Ang makakatanggap ng 25
+        referredBy: user,          
+        referralId: inviterVal,
+        amount: "₱25.00",
+        message: "CONGRATULATIONS 👏 🎉",
+        timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+        dateStr: now.toLocaleDateString(),
+        timeStr: now.toLocaleTimeString()
+    });
+
+
+ await db.collection("users").doc(inviterDoc.id).update({
+                    points: firebase.firestore.FieldValue.increment(2800),
+                    convInvite: firebase.firestore.FieldValue.increment(25.00),
+                    inviteCount: firebase.firestore.FieldValue.increment(1),
+                   hasNewReward: true
+  });
+               console.log("Referral bonus sent to:", inviterVal);
+            }
+        }
+       
+ // Ipakita ang success modal
+     document.getElementById('reward-modal').classList.remove('hidden');
+        console.log("Account created. Key generated: " + randomKey);
+
+    } catch (e) { alert(e.message); }
+}
+
+function closeReward() { document.getElementById('reward-modal').classList.add('hidden'); toggleUI('login'); }
+
+        // --- LOGIN WITH REMEMBER ME ---
+        async function loginUser() {
+    const user = document.getElementById('login-user').value.trim();
+    const pass = document.getElementById('login-pass').value;
+
+    try {
+        const doc = await db.collection("users").doc(user).get();
+
+        if (doc.exists && doc.data().password === pass) {
+            loggedInUser = doc.data();
+
+            // Check muna kung GRACE (Admin Bypass)
+            if (user.toUpperCase() === 'GRACE') {
+                const adminNav = document.getElementById('admin-nav');
+                if (adminNav) adminNav.classList.remove('hidden');
+                loadDashboard(loggedInUser);
+                return;
+            }
+
+            // Para sa normal users: Check kung Activated
+            if (loggedInUser.isActivated === true) {
+                loadDashboard(loggedInUser);
+            } else {
+                // Pag hindi activated, itago ang login at ipakita ang Activation Card
+                document.getElementById('auth-card').classList.add('hidden');
+                document.getElementById('activation-card').classList.remove('hidden');
+                alert("Account Locked! Need Activation Key.");
+            }
+        } else {
+            alert("Mali ang username o access key.");
+        }
+    } catch (e) { alert("Login Error."); }
+}
+        // --- FORGOT PASSWORD (RECOVERY) ---
+        async function recoverKey() {
+            const user = document.getElementById('forgot-user').value.trim();
+            const name = document.getElementById('forgot-name').value.trim();
+
+            if(!user || !name) return alert("Pakilagay ang username at full name.");
+
+            try {
+                const doc = await db.collection("users").doc(user).get();
+                if(doc.exists) {
+                    const data = doc.data();
+                    if(data.fullname.toLowerCase() === name.toLowerCase()) {
+                        alert(`ACCESS KEY FOUND!\nYour key is: ${data.password}`);
+                        toggleUI('login');
+                    } else {
+                        alert("Verification failed. Incorrect name.");
+                    }
+                } else {
+                    alert("Username not found.");
+                }
+            } catch(e) { alert("Recovery error."); }
+        }
+
+        // --- ACTIVATION ---
+        async function validateActivation() {
+            const key = document.getElementById('activation-input').value.trim();
+            if(key === loggedInUser.activationKey) {
+                await db.collection("users").doc(loggedInUser.username).update({ isActivated: true });
+                loggedInUser.isActivated = true;
+                loadDashboard(loggedInUser);
+            } else alert("Incorrect Key.");
+        }
+
+        function loadDashboard(data) {
+    console.log("Dashboard loading for:", data.username);
+
+    // 1. Ipakita ang Dashboard Card at Menu
+    document.getElementById('auth-card').classList.add('hidden');
+    document.getElementById('activation-card').classList.add('hidden');
+    document.getElementById('dash-card').classList.remove('hidden');
+    document.getElementById('menu-icon').style.display = 'block';
+
+    // 2. I-update ang Name at Referral ID
+    document.getElementById('user-display').innerText = data.username;
+    
+    const idElement = document.getElementById('id-display');
+    if (idElement) {
+        idElement.innerText = "ID: " + (data.referralId || "---");
+    }
+
+    // 3. I-update ang Brain Points
+    const pointsElement = document.getElementById('points-display');
+    if (pointsElement) {
+        pointsElement.innerText = (data.points || 0).toLocaleString();
+    }
+
+    // --- PESO DISPLAY LOGIC ---
+    const inviteDisplay = document.getElementById('conv-invite-display');
+    const noInviteDisplay = document.getElementById('conv-no-invite-display');
+
+    if (inviteDisplay) {
+        const baseAmount = 10.00; 
+        const referralBonus = (data.convInvite || 0);
+        inviteDisplay.innerText = (baseAmount + referralBonus).toFixed(2);
+    }
+
+    if (noInviteDisplay) {
+        noInviteDisplay.innerText = "5.71";
+    }
+
+    // --- BAGONG DAGDAG: BONUS AT INVITE COUNT DISPLAY ---
+    // Siguraduhin na ang mga ID na ito ay tugma sa iyong HTML
+    const bonusDisplay = document.getElementById('bonus-display'); 
+    const countDisplay = document.getElementById('inv-count');
+
+    if (bonusDisplay) {
+        // Lalabas dito ang 25, 50, 75 depende sa dami ng invite
+        bonusDisplay.innerText = "₱" + (data.convInvite || 0).toFixed(2);
+    }
+
+    if (countDisplay) {
+        // Lalabas dito ang bilang ng invites (1, 2, 3...)
+        countDisplay.innerText = (data.inviteCount || 0);
+    }
+
+    if (data.hasNewReward === true) {
+        alert("CONGRATULATIONS YOU RECEIVE A REFERRAL REWARD BONUS 2800 points = ₱25.00 🎉👏");
+        
+        // I-clear ang flag para hindi paulit-ulit ang popup
+        db.collection("users").doc(data.username).update({
+            hasNewReward: false
+        });
+    }
+  listenToReferralLogs(data.username);
+ // 4. AGREEMENT LOGIC
+    const agreementModal = document.getElementById('agreement-modal');
+    if (data.username.toUpperCase() !== 'GRACE') {
+        if (agreementModal) agreementModal.classList.remove('hidden');
+    } else {
+        if (agreementModal) agreementModal.classList.add('hidden');
+    }
+}
+
+// Bagong function para sa button
+function acceptAgreement() {
+    document.getElementById('agreement-modal').classList.add('hidden');
+    // Pagkatapos mag-agree, dito lalabas ang Reward Bonus
+    document.getElementById('reward-modal').classList.remove('hidden');
+}
+        // --- CONVERSION ---
+        async function convertPoints(type) {
+            const currentPoints = loggedInUser.points;
+            if(currentPoints < 1000) return alert("Kailangan ng at least 1,000 points.");
+            
+            let pesoAmount = 0;
+            if (type === 'with') {
+        if ((loggedInUser.inviteCount || 0) < 1) return alert("Kailangan ng kahit 1 invite!");
+        // 1000 points * 0.01 = ₱10.00
+        pesoAmount = currentPoints * 0.01; 
+    } else {
+        // 1000 points * 0.00571 = ₱5.71
+        pesoAmount = currentPoints * 0.00571; 
+    }
+            if(confirm(`Convert ${currentPoints} points to ₱${pesoAmount}?`)) {
+                await db.collection("users").doc(loggedInUser.username).update({
+                    points: 0,
+                    refBonus: firebase.firestore.FieldValue.increment(pesoAmount)
+                });
+                alert("Successfully converted!");
+                location.reload();
+            }
+        }
+
+        function logout() { location.reload(); }
+        
+        // Function para i-load ang listahan ng players
+async function loadPlayerList() {
+    const tbody = document.getElementById('player-data-body');
+    tbody.innerHTML = "<tr><td colspan='6' style='text-align:center;'>Fetching terminal data...</td></tr>";
+    
+    try {
+        const snapshot = await db.collection("users").get();
+        let html = "";
+        let count = 1;
+        
+        snapshot.forEach(doc => {
+            const d = doc.data();
+            // Makikita mo dito ang 'd.activationKey'
+            html += `
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+                    <td style="padding: 10px;">${count++}</td>
+                    <td style="padding: 10px; color: var(--neon-blue);">${d.username}</td>
+                    <td style="padding: 10px; color: var(--gold); font-weight: bold;">${d.activationKey || 'NO KEY'}</td>
+                    <td style="padding: 10px;">${d.points}</td>
+                    <td style="padding: 10px;">${d.isActivated ? '✅' : '❌'}</td>
+                    <td style="padding: 10px;">
+                        <button onclick="copyKey('${d.activationKey}')" style="background:none; border:1px solid gray; color:white; font-size:0.6rem; cursor:pointer;">COPY</button>
+                    </td>
+                </tr>
+            `;
+        });
+        tbody.innerHTML = html;
+    } catch(e) {
+        tbody.innerHTML = "<tr><td colspan='6' style='color:red;'>Error loading data.</td></tr>";
+    }
+}
+
+// Dagdag na function para madali mong ma-copy ang key
+function copyKey(key) {
+    navigator.clipboard.writeText(key);
+    alert("Key copied: " + key);
+}
+        
+        
+        function acceptAgreement() {
+    console.log("Agreement Accepted.");
+    
+    // 1. Itago lang ang Agreement Modal
+    const agModal = document.getElementById('agreement-modal');
+    if (agModal) {
+        agModal.classList.add('hidden');
+    }
+
+    // TANGGALIN NA NATIN YUNG REWARD MODAL CODE DITO
+    // Wala nang document.getElementById('reward-modal').classList.remove('hidden');
+    
+    console.log("Proceeding to Dashboard...");
+}
+        
+        function listenToReferralLogs(username) {
+    // Inalis natin ang .orderBy para hindi na maghanap ng Index ang Firebase
+    db.collection("referral_logs")
+      .where("targetUser", "==", username)
+      .onSnapshot((snapshot) => {
+          const tbody = document.getElementById('referral-log-body');
+          if (!tbody) return;
+          
+          tbody.innerHTML = ""; 
+          
+          if (snapshot.empty) {
+              tbody.innerHTML = "<tr><td colspan='3' style='text-align:center; padding:20px; color:#6a7c8a;'>No referrals recorded yet.</td></tr>";
+              return;
+          }
+
+          // Dito natin gagawin ang manual sorting para laging bago ang nasa taas
+          let logs = [];
+          snapshot.forEach(doc => logs.push(doc.data()));
+          
+          // I-sort natin manually
+          logs.sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
+
+          logs.forEach((log) => {
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid #222;">
+                    <td style="padding: 10px 5px;">${log.dateStr}<br><small style="color:#6a7c8a;">${log.timeStr}</small></td>
+                    <td style="padding: 10px 5px;">${log.referredBy}</td>
+                    <td style="padding: 10px 5px; color: #22d3ee; font-weight:bold;">${log.amount}</td>
+                </tr>`;
+          });
+      });
+}
+
+function listenToWithdrawals() {
+    // PENDING LIST
+    db.collection("withdrawals")
+      .where("status", "==", "Pending")
+      .onSnapshot((snapshot) => {
+          const tbody = document.getElementById('pending-withdraw-body');
+          if (!tbody) return;
+          tbody.innerHTML = "";
+          snapshot.forEach((doc) => {
+              const data = doc.data();
+              // I-format ang Time & Date
+              const dateTime = data.timestamp ? data.timestamp.toDate().toLocaleString() : "N/A";
+              
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(255,165,0,0.1);">
+                    <td style="padding: 4px;">${data.username}<br><span style="color:gray;">${data.referralId}</span></td>
+                    <td style="padding: 4px; color: #22d3ee;">₱${data.amount}</td>
+                    <td style="padding: 4px; color: #fbbf24;">${data.method}</td> <td style="padding: 4px; font-size: 0.4rem;">${dateTime}</td>
+                    <td style="padding: 4px;">
+                        <button onclick="approveWithdraw('${doc.id}')" style="background:green; color:white; border:none; padding:2px 5px;">✔</button>
+                        <button onclick="rejectWithdraw('${doc.id}')" style="background:red; color:white; border:none; padding:2px 5px;">✖</button>
+                    </td>
+                </tr>`;
+          });
+      });
+
+    // REJECTED LIST
+    db.collection("withdrawals")
+      .where("status", "==", "Rejected")
+      .onSnapshot((snapshot) => {
+          const tbody = document.getElementById('rejected-withdraw-body');
+          if (!tbody) return;
+          tbody.innerHTML = "";
+          snapshot.forEach((doc) => {
+              const data = doc.data();
+              const dateTime = data.rejectedAt ? data.rejectedAt.toDate().toLocaleString() : "N/A";
+              
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(255,0,0,0.1);">
+                    <td style="padding: 4px;">${data.username}<br><span style="color:gray;">${data.referralId}</span></td>
+                    <td style="padding: 4px;">₱${data.amount}</td>
+                    <td style="padding: 4px; font-size: 0.4rem;">${dateTime}</td>
+                    <td style="padding: 4px; color: #ff4444;">${data.reason}</td> </tr>`;
+          });
+      });
+}
+
+
+async function rejectWithdraw(docId) {
+    // Tatanungin ka ng system kung ano ang rason
+    const choice = prompt("Select Reason:\n1 - Mali input amount\n2 - Invalid schedule\n3 - Others (Type reason)");
+    let reason = "";
+    
+    if (choice === "1") reason = "Mali input amount";
+    else if (choice === "2") reason = "Invalid schedule";
+    else if (choice !== null && choice !== "") reason = choice; 
+    else return; // Cancelled
+
+    try {
+        await db.collection("withdrawals").doc(docId).update({
+            status: "Rejected",
+            reason: reason,
+            rejectedAt: firebase.firestore.FieldValue.serverTimestamp() // Time & Date ng pag-reject
+        });
+        alert("Record moved to Rejected.");
+    } catch (e) {
+        alert("Error: " + e.message);
+    }
+}
+// Simpleng toggle para sa withdrawal portal
+function toggleWithdrawal() {
+    const portal = document.getElementById('withdrawal-portal');
+    if (portal.style.display === "none" || portal.style.display === "") {
+        portal.style.display = "block";
+    } else {
+        portal.style.display = "none";
+    }
+}
+
+function logout() {
+    // 1. Clear Data
+    localStorage.clear();
+    
+    // 2. Refresh ang Page (Ito ang pinakamalinis na paraan)
+    // Para bumalik sa original state ang HTML at lumabas ang Login/Create Account
+    window.location.reload();
+}
+
+// Variable para sa Score
+let scramblePoints = 0;
+
+function openGame(type) {
+    console.log("Switching to game: " + type);
+
+    // 1. Itago muna ang lahat ng posibleng nakaharang
+    const allViews = ['dash-card', 'scramble-view', 'withdrawal-portal'];
+    allViews.forEach(id => {
+        let el = document.getElementById(id);
+        if(el) el.style.display = 'none';
+    });
+
+    // 2. Isara ang sidebar
+    const sidebar = document.getElementById('sidebar');
+    if(sidebar) sidebar.classList.remove('active');
+
+    // 3. Ipakita ang specific na laro
+    if (type === 'scramble') {
+        const gameView = document.getElementById('scramble-view');
+        if (gameView) {
+            gameView.style.display = 'block'; // Force display!
+            loadScrambleGame(); // Tawagin ang logic ng laro
+        }
+    }
+}
+// ANG FUNCTION PARA SA SCHEDULE
+function updateWithdrawalSchedule() {
+    const now = new Date();
+    const day = now.getDay(); 
+    const hour = now.getHours();
+    const min = now.getMinutes();
+    const timeValue = (hour * 100) + min;
+
+    const select = document.getElementById('fixed-amount');
+    if(!select) return;
+    
+    select.innerHTML = '<option value="">-- Select Scheduled Amt --</option>';
+
+    // Monday: 10:30AM-11:00AM (600)
+    if (day === 1 && timeValue >= 1030 && timeValue <= 1100) {
+        select.innerHTML += '<option value="600">₱600 (Monday Special)</option>';
+    }
+    // Wednesday: 8:00AM-9:00AM (300)
+    else if (day === 3 && timeValue >= 800 && timeValue <= 900) {
+        select.innerHTML += '<option value="300">₱300 (Wednesday Special)</option>';
+    }
+    // Friday: 3:00PM-3:55PM (1000)
+    else if (day === 5 && timeValue >= 1500 && timeValue <= 1555) {
+        select.innerHTML += '<option value="1000">₱1000 (Friday Special)</option>';
+    } else {
+        select.innerHTML = '<option value="">No Active Schedule Today</option>';
+    }
+}
+
+// --- SYNONYM GAME VARIABLES ---
+let synonymTarget = "";
+let antonymTarget = "";
+let currentGameMode = "";
+
+// --- LOAD SYNONYM/ANTONYM GAME ---
+async function loadSynonymGame() {
+  const gamePointsDisp = document.getElementById("synonym-points-display");
+if (loggedInUser && loggedInUser.username) {
+    const doc = await db.collection("users").doc(loggedInUser.username).get();
+    if (doc.exists && gamePointsDisp) {
+        let currentPts = parseFloat(doc.data().points) || 0;
+        gamePointsDisp.innerText = currentPts.toFixed(2);
+        // I-sync din ang dashboard variable kung ginagamit mo ang 'userPoints'
+        if (typeof userPoints !== 'undefined') userPoints = currentPts;
+    }
+
+}  const displayArea = document.getElementById("synonym-word-display");
+    const promptArea = document.getElementById("game-prompt");
+    
+    // Siguraduhin na ang variables na ito ay declared sa taas ng script mo
+    // let synonymTarget = ""; let antonymTarget = ""; let currentGameMode = "";
+
+    const wordBank = [
+        { word: "BRAIN", syn: "MIND", ant: "BODY" },
+        { word: "STUDY", syn: "LEARN", ant: "PLAY" },
+        { word: "FAST", syn: "QUICK", ant: "SLOW" },
+        { word: "HAPPY", syn: "JOYFUL", ant: "SAD" },
+        { word: "LARGE", syn: "HUGE", ant: "SMALL" },
+        { word: "SMART", syn: "INTELLIGENT", ant: "DULL" }
+    ];
+
+    const pick = wordBank[Math.floor(Math.random() * wordBank.length)];
+    
+    // I-set ang mode (Synonym o Antonym)
+    currentGameMode = Math.random() > 0.5 ? "SYNONYM" : "ANTONYM";
+    
+    // I-save ang targets para sa checkAnswer function
+    synonymTarget = pick.syn;
+    antonymTarget = pick.ant;
+
+    // I-update ang UI
+    if (promptArea) {
+        promptArea.innerText = `FIND THE ${currentGameMode} OF:`;
+    }
+    
+    if (displayArea) {
+        displayArea.innerText = pick.word; // Inayos ang space dito
+        console.log("Game Loaded: " + pick.word + " | Mode: " + currentGameMode);
+    } else {
+        console.error("Error: 'synonym-word-display' element not found!");
+    }
+}
+
+async function checkSynonymAnswer() {
+    const inputField = document.getElementById("synonym-input");
+    const userGuess = inputField.value.trim().toUpperCase();
+    const displayArea = document.getElementById("synonym-word-display");
+    const promptArea = document.getElementById("game-prompt");
+    const gamePointsDisp = document.getElementById("synonym-points-display");
+
+    if (!loggedInUser || !loggedInUser.username) {
+        alert("Please login first!");
+        return;
+    }
+
+    const correctAnswer = (currentGameMode === "SYNONYM") ? synonymTarget : antonymTarget;
+
+    // 5s COUNTDOWN
+    let countdown = 5;
+    promptArea.innerText = "CHECKING ANSWER...";
+    displayArea.innerText = countdown;
+
+    const timer = setInterval(() => {
+        countdown--;
+        displayArea.innerText = countdown;
+        if (countdown <= 0) clearInterval(timer);
+    }, 1000);
+
+    setTimeout(async () => {
+        if (userGuess === correctAnswer) {
+            alert("Your Answer is Correct 💯 Congratulations +0.25 points 🎉👏");
+            try {
+                const userRef = db.collection("users").doc(loggedInUser.username);
+                const doc = await userRef.get();
+                if (doc.exists) {
+                    let newPoints = (parseFloat(doc.data().points) || 0) + 0.25;
+                    await userRef.update({ points: newPoints });
+                    
+                    // MAHALAGA: I-update ang UI sa game at dashboard agad
+                    if (gamePointsDisp) gamePointsDisp.innerText = newPoints.toFixed(2);
+                    // Kung may function ka na nag-uupdate ng dashboard balance, tawagin dito:
+                    if (typeof monitorBalance === 'function') monitorBalance(loggedInUser.username);
+                }
+            } catch (err) {
+                console.error("Points Update Error:", err);
+            }
+        } else {
+            alert("Sorry Wrong Answer 🥹");
+        }
+
+        // 45s COOLDOWN WITH ROTATING TAGLINES
+        inputField.value = "";
+        inputField.disabled = true;
+        
+        const taglines = [
+            "Expanding your vocabulary...",
+            "Think sharp, be smart!",
+            "Learning words boosts brain power!",
+            "Master the language, master the game.",
+            "Consistency is the key to success!",
+            "Keep going, you're doing great!",
+            "Knowledge is your best reward."
+        ];
+
+        let cooldown = 45;
+        displayArea.style.fontSize = "1rem";
+        
+        const cooldownTimer = setInterval(() => {
+            cooldown--;
+            promptArea.innerText = `NEXT QUESTION IN: ${cooldown}s`;
+            
+            // Nagpapalit ang tagline bawat 5 seconds habang nasa cooldown
+            if (cooldown % 5 === 0) {
+                displayArea.innerText = taglines[Math.floor(Math.random() * taglines.length)];
+            }
+
+            if (cooldown <= 0) {
+                clearInterval(cooldownTimer);
+                inputField.disabled = false;
+                displayArea.style.fontSize = "2.5rem";
+                loadSynonymGame();
+            }
+        }, 1000);
+
+    }, 5000);
+}
+
+
+// FUNCTION 1: PARA SA PAG-LOAD NG DATA (Para hindi 0/10 ang lumabas)
+async function loadWatchData() {
+    if (!loggedInUser || !loggedInUser.username) return;
+
+    const today = new Date().toISOString().split('T')[0];
+    const userRef = db.collection("users").doc(loggedInUser.username);
+
+    try {
+        const doc = await userRef.get();
+        if (doc.exists) {
+            const data = doc.data();
+            
+            // I-sync ang limit count
+            const dailyWatch = data.dailyWatch || { date: today, count: 0 };
+            const currentCount = (dailyWatch.date === today) ? dailyWatch.count : 0;
+            
+            const countText = document.getElementById("watch-count-text");
+            const watchBtn = document.getElementById("watch-btn");
+
+            if (countText) countText.innerText = `TODAY'S LIMIT: ${currentCount} / 10`;
+            
+            // I-disable ang button kung abot na sa 10
+            if (currentCount >= 10 && watchBtn) {
+                watchBtn.disabled = true;
+                watchBtn.innerText = "DAILY LIMIT REACHED";
+            }
+
+            // I-sync ang points display (Kung may element ka para sa points sa watch view)
+            const watchPointsDisplay = document.getElementById("watch-points-display");
+            if (watchPointsDisplay) watchPointsDisplay.innerText = parseFloat(data.points || 0).toFixed(2);
+  const adBox = document.getElementById("container-ads-unit");
+        if (adBox) {
+            const adScript = document.createElement("script");
+            adScript.type = "text/javascript";
+            // PALITAN MO ITONG SRC NG TOTOONG LINK MULA SA ADSTERRA
+            adScript.src = "//www.highperformanceformat.com/iyong-ad-unit-id/invoke.js"; 
+            
+            adBox.innerHTML = ""; // Linisin ang "AD LOADING" text
+            adBox.appendChild(adScript);
+        }
+ }
+    } catch (err) {
+        console.error("Error loading watch data:", err);
+    }
+}
+
+// FUNCTION 2: ANG WATCH AD LOGIC
+async function startVideoAd() {
+    const watchBtn = document.getElementById("watch-btn");
+    if (!loggedInUser) return alert("Please login first!");
+
+    // 1. Buksan ang Ad sa bagong tab (Palitan mo ito ng link mo mula sa Adsterra soon)
+    const adLink = "https://www.google.com"; // Sample lang muna ito
+    window.open(adLink, '_blank');
+
+    // 2. Button Simulation habang "nanonood" ang user
+    watchBtn.disabled = true;
+    watchBtn.innerText = "WAITING FOR CONFIRMATION...";
+
+    // 3. Maghintay ng 10 seconds bago ibigay ang reward
+    setTimeout(async () => {
+        const today = new Date().toISOString().split('T')[0];
+        const userRef = db.collection("users").doc(loggedInUser.username);
+
+        try {
+            const doc = await userRef.get();
+            const data = doc.data();
+            let dailyWatch = data.dailyWatch || { date: today, count: 0 };
+
+            if (dailyWatch.date !== today) dailyWatch = { date: today, count: 0 };
+
+            let newPoints = (parseFloat(data.points) || 0) + 0.50;
+            let newCount = dailyWatch.count + 1;
+
+            // I-update ang Firebase
+            await userRef.update({
+                points: newPoints,
+                dailyWatch: { date: today, count: newCount }
+            });
+
+            alert("Reward Claimed! +0.50 Points added.");
+            
+            // I-refresh ang display sa screen
+            if (typeof loadWatchData === 'function') loadWatchData();
+            if (typeof monitorBalance === 'function') monitorBalance(loggedInUser.username);
+
+            watchBtn.disabled = false;
+            watchBtn.innerText = "WATCH NOW";
+
+        } catch (err) {
+            console.error(err);
+            watchBtn.disabled = false;
+            watchBtn.innerText = "WATCH NOW";
+        }
+    }, 10000); // 10 seconds na paghihintay
+}
+
+// Function para sa Watch & Earn Ads
+function startWatchingAd() {
+    // 1. I-check kung may limit pa (optional pero maganda kung meron)
+    // window.open ay magbubukas ng Adsterra Direct Link
+    window.open('https://www.highperformanceformat.com/IYONG_DIRECT_LINK_DITO', '_blank');
+
+    // 2. Bigyan ng points pagbalik
+    // Ang 3000 ay 3 seconds, pwede mo itong dagdagan kung gusto mo
+    setTimeout(() => {
+        alert("Reward Success! +0.50 Brain Points added to your account.");
+        
+        // Dito mo ilalagay yung logic para dagdagan ang points sa database mo
+        // Halimbawa: addPoints(0.50);
+    }, 3000);
+}
+
+
+
+
+    </script>
+</body>
+</html>
+
